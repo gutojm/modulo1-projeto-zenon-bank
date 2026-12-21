@@ -11,7 +11,7 @@ public class Main {
     public static void main(String[] args) {
 
       try {
-          List<Transaction> transactions = TransactionIngestor.read("data/PS_20174392719_1491204439457_log.csv", 1000);
+          List<Transaction> transactions = TransactionIngestor.read("data/paysim_with_bad_data.csv", 1000);
 
           System.out.println(transactions.size());
 
