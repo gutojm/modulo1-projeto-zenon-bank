@@ -2,9 +2,13 @@ package br.com.zenon.fraud;
 
 import java.io.FileReader;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.math.BigDecimal;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
+import java.util.stream.Stream;
+import java.util.stream.StreamSupport;
 
 import com.opencsv.CSVReaderHeaderAware;
 import com.opencsv.exceptions.CsvValidationException;
@@ -29,6 +33,71 @@ public class TransactionIngestor {
 
         return transactions;
 
+    }
+
+    public static Stream<Transaction> lazyRead(String inputFile, int maxRows) throws CsvValidationException, IOException {
+        var reader = new CSVReaderHeaderAware(Files.newBufferedReader(Path.of(inputFile)));
+
+        Iterator<Map<String, String>> iterator = new Iterator<>() {
+            private Map<String, String> nextRow = readNext();
+
+            private Map<String, String> readNext() {
+                try {
+                    return reader.readMap();
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                } catch (CsvValidationException e) {
+                    throw new RuntimeException(e);
+                }
+            }
+
+            @Override
+            public boolean hasNext() {
+                return nextRow != null;
+            }
+
+            @Override
+            public Map<String, String> next() {
+                if (nextRow == null) {
+                    throw new NoSuchElementException();
+                }
+                Map<String, String> current = nextRow;
+                nextRow = readNext();
+                return current;
+            }
+        };
+
+        Stream<Map<String, String>> rowStream = StreamSupport.stream(
+                Spliterators.spliteratorUnknownSize(iterator, Spliterator.ORDERED | Spliterator.NONNULL),
+                false
+        );
+
+        if (maxRows >= 0) {
+            rowStream = rowStream.limit(maxRows);
+        }
+
+        return rowStream
+                .map(row -> {
+                    try {
+                        return parseTransaction(row);
+                    } catch (Exception e) {
+                        System.err.printf("Erro: %s: %s%n", row, e.getMessage());
+                        return null;
+                    }
+                })
+                .filter(Objects::nonNull)
+                .onClose(() -> {
+                    try {
+                        reader.close();
+                    } catch (IOException e) {
+                        throw new UncheckedIOException(e);
+                    }
+                });
+
+    }
+
+    public static Stream<Transaction> lazyRead(String inputFile) throws CsvValidationException, IOException {
+        return lazyRead(inputFile, -1);
     }
 
     private static Transaction parseTransaction(Map<String,String> row) {

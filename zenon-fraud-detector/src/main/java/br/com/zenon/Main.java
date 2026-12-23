@@ -2,7 +2,9 @@ package br.com.zenon;
 
 import br.com.zenon.fraud.*;
 
+import java.math.BigDecimal;
 import java.util.List;
+import java.util.stream.Stream;
 
 //TIP To <b>Run</b> code, press <shortcut actionId="Run"/> or
 // click the <icon src="AllIcons.Actions.Execute"/> icon in the gutter.
@@ -33,6 +35,38 @@ public class Main {
           IO.println("\n------ Temp de busca map\n");
           transactionRepository = new TransactionMapRepository("data/PS_20174392719_1491204439457_log.csv", 100_000);
           medeBusca(transactionRepository);
+
+          IO.println("\n------ Processamento com streams\n");
+
+          try (Stream<Transaction> stream = TransactionIngestor.lazyRead("data/PS_20174392719_1491204439457_log.csv")) {
+              record Totals(long totalTransactions, long totalFrauds, BigDecimal totalAmount) {
+                  Totals sum(Transaction t) {
+                      return new Totals(
+                              totalTransactions + 1,
+                              totalFrauds + (t.isFraud() ? 1 : 0),
+                              t.amount() != null ? totalAmount.add(t.amount()) : totalAmount
+                      );
+                  }
+
+                  Totals combine(Totals outro) {
+                      return new Totals(
+                              totalTransactions + outro.totalTransactions,
+                              totalFrauds + outro.totalFrauds,
+                              totalAmount.add(outro.totalAmount)
+                      );
+                  }
+              }
+
+              Totals totals = stream.reduce(
+                      new Totals(0, 0, BigDecimal.ZERO),
+                      Totals::sum,
+                      Totals::combine
+              );
+
+              System.out.println("Total de transações: " + totals.totalTransactions());
+              System.out.println("Total de fraudes: " + totals.totalFrauds());
+              System.out.println("Valor total: " + totals.totalAmount());
+          }
 
       }
       catch (Exception e) {
