@@ -3,7 +3,11 @@ package br.com.zenon;
 import br.com.zenon.fraud.*;
 
 import java.math.BigDecimal;
+import java.text.MessageFormat;
+import java.text.NumberFormat;
 import java.util.List;
+import java.util.Locale;
+import java.util.ResourceBundle;
 import java.util.stream.Stream;
 
 //TIP To <b>Run</b> code, press <shortcut actionId="Run"/> or
@@ -12,6 +16,10 @@ public class Main {
     public static void main(String[] args) {
 
       try {
+          Locale locale = Locale.getDefault();
+          ResourceBundle messageBundle = ResourceBundle.getBundle("messages", locale);
+          NumberFormat currencyFormatter = NumberFormat.getCurrencyInstance(Locale.getDefault());
+
           IO.println("\n------ Tratamento de erros\n");
           List<Transaction> transactions = TransactionIngestor.read("data/paysim_with_bad_data.csv", 1000);
           IO.println(transactions.size());
@@ -19,12 +27,12 @@ public class Main {
 
           IO.println("\n------ Analise de fraudes\n");
           transactions = TransactionIngestor.read("data/PS_20174392719_1491204439457_log.csv", 50_000);
-          IO.println("Fraud count: " + FraudAnalyzer.fraudCount(transactions));
+          IO.println(MessageFormat.format(messageBundle.getString("fraud.count"), FraudAnalyzer.fraudCount(transactions)));
           IO.println("Biggest frauds: ");
           FraudAnalyzer.biggestFrauds(transactions,3).forEach(IO::println);
           IO.println("Biggest fraudulent customers: ");
           IO.println(FraudAnalyzer.biggestFraudulentCustomers(transactions, 5));
-          IO.println("Total loss: " + FraudAnalyzer.totalLoss(transactions));
+          IO.println(MessageFormat.format(messageBundle.getString("fraud.totalLoss"),currencyFormatter.format(FraudAnalyzer.totalLoss(transactions))));
           IO.println("Fraud count by type: ");
           IO.println(FraudAnalyzer.fraudCountByType(transactions));
 
